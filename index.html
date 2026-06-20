@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>三体世界 · The Three-Body World</title>
+<style>
+  :root{
+    --cyan:#5fe6ff; --amber:#ffb648; --red:#ff4d4d; --ice:#9fd8ff;
+    --ink:#03060e; --panel:rgba(10,18,32,.62); --line:rgba(120,180,230,.22);
+    --txt:#dfe9f7;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{width:100%;height:100%;overflow:hidden;background:#02040a;color:var(--txt);
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    -webkit-tap-highlight-color:transparent;}
+  #scene{position:fixed;inset:0;}
+  canvas{display:block;}
+  .mono{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;}
+
+  /* 暗角 */
+  .vignette{position:fixed;inset:0;z-index:5;pointer-events:none;
+     background:radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.6) 100%);}
+
+  /* ---------- 进入页 ---------- */
+  #intro{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;
+     align-items:center;justify-content:center;text-align:center;
+     background:radial-gradient(ellipse at 50% 38%, #0a1830 0%, #04070f 60%, #000 100%);
+     transition:opacity 1.1s ease;}
+  #intro h1{font-size:clamp(34px,7vw,76px);font-weight:800;letter-spacing:.14em;
+     background:linear-gradient(180deg,#fff,#7fd4ff 60%,#2b6fae);
+     -webkit-background-clip:text;background-clip:text;color:transparent;
+     text-shadow:0 0 40px rgba(95,230,255,.25);}
+  #intro .en{margin-top:8px;letter-spacing:.42em;font-size:clamp(11px,2vw,15px);
+     color:#79a6cf;text-transform:uppercase;}
+  #intro .poem{margin:26px auto 0;max-width:640px;padding:0 24px;line-height:2;
+     font-size:clamp(13px,2.2vw,17px);color:#bcd0e6;opacity:.92;}
+  #intro .poem b{color:var(--cyan);font-weight:600;}
+  #enter{margin-top:38px;padding:14px 42px;font-size:17px;letter-spacing:.16em;
+     color:#04101e;font-weight:700;cursor:pointer;border:none;border-radius:40px;
+     background:linear-gradient(180deg,#aef0ff,#39b6e8);
+     box-shadow:0 0 30px rgba(95,230,255,.5),inset 0 1px 0 rgba(255,255,255,.6);
+     transition:transform .2s, box-shadow .2s;}
+  #enter:hover{transform:translateY(-2px);box-shadow:0 0 46px rgba(95,230,255,.8);}
+  #intro .hint{margin-top:18px;font-size:12px;color:#5d7a96;letter-spacing:.1em;}
+  #intro .stars{position:absolute;inset:0;z-index:-1;}
+
+  /* ---------- 顶部标题条 ---------- */
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:30;display:flex;align-items:center;
+     gap:12px;padding:12px 18px;pointer-events:none;
+     background:linear-gradient(to bottom,rgba(2,6,14,.7),transparent);}
+  #topbar .title{font-weight:700;letter-spacing:.18em;font-size:15px;color:#eaf4ff;
+     text-shadow:0 1px 8px #000;}
+  #topbar .title b{color:var(--cyan);}
+  #topbar .sub{font-size:11px;letter-spacing:.3em;color:#6f93b6;text-transform:uppercase;}
+
+  /* ---------- 文明状态 HUD ---------- */
+  #hud{position:fixed;top:54px;left:14px;z-index:30;width:248px;max-width:46vw;
+     background:var(--panel);border:1px solid var(--line);border-radius:14px;
+     backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+     padding:13px 14px 14px;box-shadow:0 8px 30px rgba(0,0,0,.45);transition:opacity .4s;}
+  #hud .era{display:flex;align-items:center;gap:9px;margin-bottom:11px;}
+  #hud .era .badge{font-size:15px;font-weight:800;letter-spacing:.08em;padding:4px 12px;
+     border-radius:8px;}
+  .era-stable{background:rgba(95,230,170,.16);color:#7dffc4;border:1px solid rgba(95,230,170,.4);}
+  .era-chaos{background:rgba(255,90,90,.16);color:#ff8e8e;border:1px solid rgba(255,90,90,.45);}
+  #hud .era .yr{margin-left:auto;font-size:11px;color:#8fb0d0;text-align:right;line-height:1.3;}
+  #hud .row{display:flex;align-items:center;justify-content:space-between;
+     font-size:12.5px;padding:5px 0;border-top:1px solid rgba(120,180,230,.1);}
+  #hud .row:first-of-type{border-top:none;}
+  #hud .row .k{color:#9fbada;}
+  #hud .row .v{font-weight:700;color:#eaf4ff;}
+  #hud .bar{height:7px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden;
+     margin-top:3px;}
+  #hud .bar i{display:block;height:100%;border-radius:5px;
+     background:linear-gradient(90deg,#5fe6ff,#7dffc4);transition:width .3s;}
+  #hud .temp-big{font-size:22px;font-weight:800;letter-spacing:.02em;}
+  .pop-wet{color:#7fd4ff;} .pop-dry{color:#ffce6a;}
+
+  /* ---------- 三日方位面板 ---------- */
+  #suns{position:fixed;top:54px;right:14px;z-index:30;width:188px;max-width:42vw;
+     background:var(--panel);border:1px solid var(--line);border-radius:14px;
+     backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:11px 13px;
+     box-shadow:0 8px 30px rgba(0,0,0,.45);transition:opacity .4s;}
+  #suns h4{font-size:11px;letter-spacing:.22em;color:#7f9fbf;margin-bottom:8px;font-weight:600;}
+  #suns .sun{display:flex;align-items:center;gap:8px;font-size:12px;padding:4px 0;}
+  #suns .sun .dot{width:11px;height:11px;border-radius:50%;flex:0 0 auto;
+     box-shadow:0 0 9px currentColor;}
+  #suns .sun .nm{flex:0 0 auto;width:34px;color:#cfe0f2;font-weight:600;}
+  #suns .sun .st{margin-left:auto;font-size:11px;color:#9fbada;}
+  #suns .sun .st.near{color:#ff9b6a;} #suns .sun .st.far{color:#7fb6ff;}
+
+  /* ---------- 世界标签 ---------- */
+  .wlabel{position:fixed;z-index:20;transform:translate(-50%,-130%);pointer-events:none;
+     font-size:12px;white-space:nowrap;text-shadow:0 1px 5px #000,0 0 9px #000;
+     transition:opacity .25s;font-weight:600;}
+  .wlabel .d{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;
+     vertical-align:middle;}
+
+  /* ---------- 事件提示 ---------- */
+  #toast{position:fixed;top:16%;left:50%;transform:translateX(-50%);z-index:45;
+     display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;}
+  .toast{padding:10px 22px;border-radius:30px;font-size:15px;font-weight:700;letter-spacing:.05em;
+     background:rgba(8,14,26,.82);border:1px solid var(--line);backdrop-filter:blur(6px);
+     box-shadow:0 6px 24px rgba(0,0,0,.5);
+     animation:toastIn .4s ease, toastOut .5s ease 2.6s forwards;}
+  .toast.bad{border-color:rgba(255,90,90,.6);color:#ff9b9b;box-shadow:0 0 24px rgba(255,60,60,.4);}
+  .toast.good{border-color:rgba(95,230,170,.55);color:#86ffce;box-shadow:0 0 24px rgba(60,255,170,.3);}
+  .toast.info{color:#bfe0ff;}
+  @keyframes toastIn{from{opacity:0;transform:translateY(-12px) scale(.92);}to{opacity:1;}}
+  @keyframes toastOut{to{opacity:0;transform:translateY(-10px);}}
+
+  /* ---------- 底部控制栏 ---------- */
+  #bar{position:fixed;left:0;right:0;bottom:0;z-index:40;padding:10px 14px 14px;
+     display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;
+     background:linear-gradient(to top,rgba(2,6,14,.9),rgba(2,6,14,.3) 70%,transparent);
+     transition:opacity .4s;}
+  .btn{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;font-size:13px;
+     color:#dbe9f8;cursor:pointer;border:1px solid var(--line);border-radius:11px;
+     background:rgba(18,28,46,.72);user-select:none;transition:.16s;white-space:nowrap;}
+  .btn:hover{border-color:var(--cyan);color:#fff;background:rgba(30,48,74,.85);}
+  .btn.on{border-color:var(--cyan);color:#bff3ff;background:rgba(20,60,84,.7);
+     box-shadow:0 0 14px rgba(95,230,255,.35) inset;}
+  .btn.warn{border-color:rgba(255,90,90,.4);color:#ffb1b1;}
+  .btn.warn:hover{border-color:var(--red);background:rgba(60,20,20,.7);}
+  .btn .ic{font-size:15px;line-height:1;}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:11px;overflow:hidden;}
+  .seg .btn{border:none;border-radius:0;border-left:1px solid var(--line);}
+  .seg .btn:first-child{border-left:none;}
+  .spd{min-width:42px;text-align:center;}
+
+  /* ---------- 百科 ---------- */
+  #codex{position:fixed;inset:0;z-index:80;display:none;align-items:stretch;justify-content:center;
+     background:rgba(2,5,12,.78);backdrop-filter:blur(8px);}
+  #codex.open{display:flex;}
+  #codexInner{margin:auto;width:min(880px,94vw);height:min(86vh,820px);
+     background:linear-gradient(180deg,#0a1424,#070d18);border:1px solid var(--line);
+     border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.6);display:flex;flex-direction:column;
+     overflow:hidden;}
+  #codexHead{display:flex;align-items:center;gap:12px;padding:16px 20px;
+     border-bottom:1px solid var(--line);}
+  #codexHead h2{font-size:19px;letter-spacing:.1em;color:#eaf4ff;}
+  #codexHead h2 b{color:var(--cyan);}
+  #codexHead .x{margin-left:auto;cursor:pointer;font-size:22px;color:#8fb0d0;
+     width:36px;height:36px;display:flex;align-items:center;justify-content:center;
+     border-radius:10px;border:1px solid var(--line);}
+  #codexHead .x:hover{color:#fff;border-color:var(--cyan);}
+  #codexBody{flex:1;display:flex;min-height:0;}
+  #codexNav{flex:0 0 178px;overflow-y:auto;border-right:1px solid var(--line);padding:10px 8px;}
+  #codexNav .it{padding:9px 12px;font-size:13px;color:#a9c2dc;cursor:pointer;border-radius:9px;
+     margin-bottom:2px;line-height:1.3;}
+  #codexNav .it:hover{background:rgba(40,64,98,.5);color:#fff;}
+  #codexNav .it.on{background:rgba(30,80,110,.55);color:#bff3ff;font-weight:600;}
+  #codexContent{flex:1;overflow-y:auto;padding:22px 26px;line-height:1.9;}
+  #codexContent h3{font-size:21px;color:#eaf4ff;margin-bottom:4px;letter-spacing:.04em;}
+  #codexContent .tag{font-size:11px;letter-spacing:.28em;color:#5f93c0;text-transform:uppercase;
+     margin-bottom:16px;}
+  #codexContent p{font-size:14.5px;color:#cfdcec;margin-bottom:13px;}
+  #codexContent p b{color:#9fe0ff;font-weight:600;}
+  #codexContent .q{border-left:3px solid var(--cyan);padding:6px 0 6px 16px;margin:16px 0;
+     color:#bfe0ff;font-style:italic;font-size:15px;}
+  #codexContent::-webkit-scrollbar,#codexNav::-webkit-scrollbar{width:8px;}
+  #codexContent::-webkit-scrollbar-thumb,#codexNav::-webkit-scrollbar-thumb{
+     background:rgba(95,180,230,.25);border-radius:4px;}
+
+  /* 二向箔字幕 */
+  #flatcap{position:fixed;left:0;right:0;bottom:30%;z-index:60;text-align:center;
+     pointer-events:none;opacity:0;transition:opacity 1.2s;}
+  #flatcap .l1{font-size:clamp(18px,3.4vw,30px);font-weight:700;color:#eaf4ff;letter-spacing:.1em;
+     text-shadow:0 2px 20px #000;}
+  #flatcap .l2{margin-top:10px;font-size:clamp(12px,2vw,15px);color:#9fc4e6;letter-spacing:.16em;}
+  #restartBtn{position:fixed;left:50%;bottom:20%;transform:translateX(-50%);z-index:61;
+     display:none;padding:12px 30px;border-radius:30px;cursor:pointer;border:1px solid var(--line);
+     background:rgba(18,28,46,.85);color:#dbe9f8;font-size:15px;letter-spacing:.1em;}
+  #restartBtn:hover{border-color:var(--cyan);color:#fff;}
+
+  @media (max-width:760px){
+    #hud{width:172px;top:48px;left:8px;padding:10px;}
+    #hud .temp-big{font-size:18px;}
+    #suns{width:148px;top:48px;right:8px;padding:9px;}
+    #topbar .sub{display:none;}
+    .btn{padding:8px 11px;font-size:12px;}
+    #codexNav{flex-basis:124px;}
+    #codexContent{padding:16px 16px;}
+  }
+  .hideable.dim{opacity:.12;}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div class="vignette"></div>
+
+<!-- 顶部 -->
+<div id="topbar">
+  <div>
+    <div class="title">三体世界 · <b>The Three-Body World</b></div>
+    <div class="sub">Trisolaris · Chaotic &amp; Stable Eras · Live Gravity Simulation</div>
+  </div>
+</div>
+
+<!-- 文明 HUD -->
+<div id="hud" class="hideable">
+  <div class="era">
+    <span class="badge era-stable" id="eraBadge">恒纪元</span>
+    <span class="yr" id="eraYr">已历 0 时<br><span id="eraDur" style="color:#7fb6ff"></span></span>
+  </div>
+  <div class="row"><span class="k">体感温度</span><span class="v temp-big mono" id="temp">22°C</span></div>
+  <div class="row"><span class="k">三日总辐射</span><span class="v mono" id="flux">—</span></div>
+  <div class="row"><span class="k">文明</span><span class="v" id="civNo">第 1 号文明</span></div>
+  <div class="row" style="display:block;">
+    <div style="display:flex;justify-content:space-between;"><span class="k">文明进度</span><span class="v" id="techPct">0%</span></div>
+    <div class="bar"><i id="techBar" style="width:0%"></i></div>
+  </div>
+  <div class="row"><span class="k">种群状态</span><span class="v pop-wet" id="pop">浸泡 · 活跃</span></div>
+  <div class="row"><span class="k">历代最高文明</span><span class="v mono" id="best">第 1 号 / 0%</span></div>
+</div>
+
+<!-- 三日 -->
+<div id="suns" class="hideable">
+  <h4>三日 · THE THREE SUNS</h4>
+  <div class="sun"><span class="dot" id="sd0"></span><span class="nm">大日</span><span class="st mono" id="ss0">—</span></div>
+  <div class="sun"><span class="dot" id="sd1"></span><span class="nm">中日</span><span class="st mono" id="ss1">—</span></div>
+  <div class="sun"><span class="dot" id="sd2"></span><span class="nm">小日</span><span class="st mono" id="ss2">—</span></div>
+  <div style="margin-top:8px;font-size:11px;color:#7f9fbf;line-height:1.5;" id="omen">三日运行如常</div>
+</div>
+
+<!-- 事件 -->
+<div id="toast"></div>
+
+<!-- 控制栏 -->
+<div id="bar" class="hideable">
+  <div class="btn" id="btnPlay"><span class="ic">⏸</span><span>暂停</span></div>
+  <div class="seg">
+    <div class="btn" id="spdDown"><span class="ic">−</span></div>
+    <div class="btn spd mono" id="spdLbl">1.0×</div>
+    <div class="btn" id="spdUp"><span class="ic">+</span></div>
+  </div>
+  <div class="seg" id="camSeg">
+    <div class="btn on" data-cam="overview">总览</div>
+    <div class="btn" data-cam="follow">跟随行星</div>
+    <div class="btn" data-cam="surface">星球表面</div>
+    <div class="btn" data-cam="sky">三日凌空</div>
+  </div>
+  <div class="btn" id="btnDry"><span class="ic">🌀</span><span>脱水</span></div>
+  <div class="btn on" id="btnAuto"><span>自动避险</span></div>
+  <div class="btn" id="btnReseed"><span class="ic">✦</span><span>重置星系</span></div>
+  <div class="btn on" id="btnSound"><span class="ic">🔊</span><span>声音</span></div>
+  <div class="btn" id="btnCodex"><span class="ic">📖</span><span>百科</span></div>
+  <div class="btn warn" id="btnFoil"><span class="ic">▱</span><span>二向箔</span></div>
+</div>
+
+<!-- 百科 -->
+<div id="codex">
+  <div id="codexInner">
+    <div id="codexHead">
+      <h2>三体文明 · <b>百科全书</b></h2>
+      <div class="x" id="codexClose">×</div>
+    </div>
+    <div id="codexBody">
+      <div id="codexNav"></div>
+      <div id="codexContent"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 二向箔字幕 -->
+<div id="flatcap"><div class="l1"></div><div class="l2"></div></div>
+<button id="restartBtn">✦ 重启宇宙</button>
+
+<!-- 进入页 -->
+<div id="intro">
+  <canvas class="stars"></canvas>
+  <h1>三 体</h1>
+  <div class="en">Remembrance of Earth's Past</div>
+  <div class="poem">
+    在<b>半人马座</b>的方向，一颗行星围绕着<b>三颗无规则运行的太阳</b>沉浮。<br>
+    它的文明在<b>恒纪元</b>里繁荣，又在<b>乱纪元</b>的烈日与严寒中<b>一次次毁灭、重生</b>。<br>
+    这是一个真实的三体引力模拟——你将亲眼看见它们的舞蹈。
+  </div>
+  <button id="enter">进 入 三 体 世 界</button>
+  <div class="hint">建议佩戴耳机 · 鼠标拖拽旋转 · 滚轮缩放</div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const isMobile = matchMedia('(pointer:coarse)').matches || innerWidth < 760;
+const VW=()=>innerWidth||document.documentElement.clientWidth||1280;
+const VH=()=>innerHeight||document.documentElement.clientHeight||720;
+
+/* ============================================================= 进入页星空 */
+(function introStars(){
+  const c=document.querySelector('#intro .stars'); const x=c.getContext('2d');
+  function rs(){c.width=innerWidth;c.height=innerHeight;}
+  rs(); addEventListener('resize',rs);
+  const st=[...Array(180)].map(()=>({x:Math.random(),y:Math.random(),r:Math.random()*1.4+.2,p:Math.random()*6.28}));
+  let raf;(function loop(t){
+    x.clearRect(0,0,c.width,c.height);
+    for(const s of st){const a=.4+.6*Math.abs(Math.sin(t*.001+s.p));
+      x.fillStyle='rgba(180,220,255,'+a+')';x.beginPath();
+      x.arc(s.x*c.width,s.y*c.height,s.r,0,6.28);x.fill();}
+    raf=requestAnimationFrame(loop);
+  })(0);
+  window._stopIntroStars=()=>cancelAnimationFrame(raf);
+})();
+
+/* ============================================================= 程序化声音 */
+const Audio = (function(){
+  let ctx,master,comp, ambGain,heatGain,coldGain,heatOsc,heatFilt,coldOsc,coldNoise,coldFilt;
+  let on=true, ready=false;
+  function noiseBuf(){
+    const b=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate); const d=b.getChannelData(0);
+    for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; return b;
+  }
+  function init(){
+    if(ready) return; ready=true;
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    master=ctx.createGain(); master.gain.value=0.0;
+    comp=ctx.createDynamicsCompressor(); comp.threshold.value=-18; comp.ratio.value=4;
+    master.connect(comp); comp.connect(ctx.destination);
+    // 环境垫
+    ambGain=ctx.createGain(); ambGain.gain.value=0.16; ambGain.connect(master);
+    const af=ctx.createBiquadFilter(); af.type='lowpass'; af.frequency.value=600; af.connect(ambGain);
+    [55,55.4,82.5,110].forEach((f,i)=>{
+      const o=ctx.createOscillator(); o.type=i%2?'triangle':'sine'; o.frequency.value=f;
+      const g=ctx.createGain(); g.gain.value=i===3?0.18:0.4; o.connect(g); g.connect(af);
+      const lfo=ctx.createOscillator(); lfo.frequency.value=0.03+i*0.017; const lg=ctx.createGain();
+      lg.gain.value=0.15; lfo.connect(lg); lg.connect(g.gain); lfo.start(); o.start();
+    });
+    // 热层（恒星逼近）
+    heatGain=ctx.createGain(); heatGain.gain.value=0; heatGain.connect(master);
+    heatFilt=ctx.createBiquadFilter(); heatFilt.type='bandpass'; heatFilt.frequency.value=320; heatFilt.Q.value=1.2;
+    heatFilt.connect(heatGain);
+    heatOsc=ctx.createOscillator(); heatOsc.type='sawtooth'; heatOsc.frequency.value=70; heatOsc.connect(heatFilt);
+    const hn=ctx.createBufferSource(); hn.buffer=noiseBuf(); hn.loop=true; const hng=ctx.createGain();
+    hng.gain.value=0.25; hn.connect(hng); hng.connect(heatFilt); heatOsc.start(); hn.start();
+    // 冷层（长夜/严寒）
+    coldGain=ctx.createGain(); coldGain.gain.value=0; coldGain.connect(master);
+    coldFilt=ctx.createBiquadFilter(); coldFilt.type='highpass'; coldFilt.frequency.value=1800; coldFilt.connect(coldGain);
+    coldOsc=ctx.createOscillator(); coldOsc.type='sine'; coldOsc.frequency.value=2400; const cog=ctx.createGain();
+    cog.gain.value=0.5; coldOsc.connect(cog); cog.connect(coldFilt); coldOsc.start();
+    coldNoise=ctx.createBufferSource(); coldNoise.buffer=noiseBuf(); coldNoise.loop=true; const cng=ctx.createGain();
+    cng.gain.value=0.5; coldNoise.connect(cng); cng.connect(coldFilt); coldNoise.start();
+    master.gain.linearRampToValueAtTime(on?0.9:0, ctx.currentTime+2);
+  }
+  function setEnv(flux, temp){
+    if(!ready) return; const t=ctx.currentTime;
+    const heat=Math.max(0,Math.min(1,(temp-40)/120));
+    const cold=Math.max(0,Math.min(1,(-temp-10)/90));
+    heatGain.gain.setTargetAtTime(heat*0.5, t, 0.5);
+    heatFilt.frequency.setTargetAtTime(260+heat*900, t, 0.5);
+    heatOsc.frequency.setTargetAtTime(55+heat*60, t, 0.5);
+    coldGain.gain.setTargetAtTime(cold*0.22, t, 0.6);
+    coldOsc.frequency.setTargetAtTime(2100+cold*1600, t, 0.6);
+  }
+  // 一次性音效
+  function ping(type){
+    if(!ready||!on) return; const t=ctx.currentTime; const g=ctx.createGain(); g.connect(master);
+    const o=ctx.createOscillator(); o.connect(g);
+    const P={
+      click:{w:'sine',f0:660,f1:660,d:.08,v:.18},
+      stable:{w:'sine',f0:392,f1:784,d:1.1,v:.3},
+      chaos:{w:'sawtooth',f0:300,f1:90,d:1.3,v:.28},
+      dry:{w:'triangle',f0:520,f1:120,d:.7,v:.3},
+      wet:{w:'triangle',f0:200,f1:660,d:.6,v:.28},
+      disaster:{w:'square',f0:160,f1:48,d:1.6,v:.32},
+      foil:{w:'sine',f0:120,f1:30,d:3.5,v:.4},
+    }[type]||{w:'sine',f0:440,f1:440,d:.2,v:.2};
+    o.type=P.w; o.frequency.setValueAtTime(P.f0,t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20,P.f1),t+P.d);
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(P.v,t+.02);
+    g.gain.exponentialRampToValueAtTime(.0001,t+P.d);
+    o.start(t); o.stop(t+P.d+.05);
+    if(type==='disaster'||type==='foil'){ // 加一层低频轰鸣
+      const o2=ctx.createOscillator(),g2=ctx.createGain(); o2.type='sine';
+      o2.frequency.setValueAtTime(60,t); o2.frequency.exponentialRampToValueAtTime(24,t+P.d);
+      g2.gain.setValueAtTime(.4,t); g2.gain.exponentialRampToValueAtTime(.0001,t+P.d);
+      o2.connect(g2); g2.connect(master); o2.start(t); o2.stop(t+P.d+.05);
+    }
+  }
+  function toggle(v){ on=v; if(ready) master.gain.setTargetAtTime(on?0.9:0, ctx.currentTime,0.3); }
+  return {init,setEnv,ping,toggle, get on(){return on;}};
+})();
+
+/* ============================================================= Three 场景 */
+const container=document.getElementById('scene');
+const renderer=new THREE.WebGLRenderer({antialias:!isMobile,powerPreference:'high-performance'});
+renderer.setSize(VW(),VH());
+renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile?1.5:2));
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+container.appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(55, VW()/VH(), 0.1, 4000);
+camera.position.set(0,20,52);
+const controls=new OrbitControls(camera, renderer.domElement);
+controls.enableDamping=true; controls.dampingFactor=0.08;
+controls.minDistance=2.2; controls.maxDistance=320; controls.target.set(0,0,0);
+
+const world=new THREE.Group(); scene.add(world);   // 可被二向箔压扁的世界
+
+/* ---- 后期：辉光 ---- */
+const composer=new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+const bloom=new UnrealBloomPass(new THREE.Vector2(VW(),VH()), isMobile?0.85:1.05, 0.7, 0.55);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+/* ---- GLSL 噪声 ---- */
+const NOISE=`
+float hash(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vnoise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
+ return mix(mix(mix(hash(i+vec3(0,0,0)),hash(i+vec3(1,0,0)),f.x),
+                mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),
+                mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float s=0.0,a=0.5;for(int i=0;i<5;i++){s+=a*vnoise(p);p*=2.03;a*=0.5;}return s;}
+`;
+
+/* ---- 星空背景 ---- */
+(function starfield(){
+  const n=isMobile?1800:5200; const pos=new Float32Array(n*3); const col=new Float32Array(n*3);
+  for(let i=0;i<n;i++){
+    const r=420+Math.random()*1400, u=Math.random()*2-1, th=Math.random()*6.283;
+    const s=Math.sqrt(1-u*u);
+    pos[i*3]=r*s*Math.cos(th); pos[i*3+1]=r*u; pos[i*3+2]=r*s*Math.sin(th);
+    const t=Math.random(); const c=new THREE.Color().setHSL(0.55+0.12*t,0.4,0.6+0.3*Math.random());
+    col[i*3]=c.r; col[i*3+1]=c.g; col[i*3+2]=c.b;
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  const m=new THREE.PointsMaterial({size:1.6,sizeAttenuation:true,vertexColors:true,
+     transparent:true,opacity:0.9,depthWrite:false});
+  scene.add(new THREE.Points(g,m));
+  // 星云
+  const neb=[['#1b3b6f',900,-300],['#3a1d5e',1100,300],['#114b4b',700,500]];
+  neb.forEach(([c,d,z])=>{
+    const cv=document.createElement('canvas'); cv.width=cv.height=256; const x=cv.getContext('2d');
+    const gr=x.createRadialGradient(128,128,0,128,128,128); gr.addColorStop(0,c); gr.addColorStop(1,'rgba(0,0,0,0)');
+    x.fillStyle=gr; x.fillRect(0,0,256,256);
+    const tex=new THREE.CanvasTexture(cv);
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,blending:THREE.AdditiveBlending,
+       opacity:0.5,depthWrite:false,depthTest:false}));
+    sp.scale.set(d,d,1); sp.position.set((Math.random()-.5)*800,(Math.random()-.5)*400,z-600);
+    scene.add(sp);
+  });
+})();
+
+/* ============================================================= 恒星 */
+const STAR_DEF=[
+  {nm:'大日', color:new THREE.Color(0.62,0.78,1.0), size:1.85, L:1.25, mass:1.08},
+  {nm:'中日', color:new THREE.Color(1.0,0.82,0.42), size:1.6,  L:1.0,  mass:1.0},
+  {nm:'小日', color:new THREE.Color(1.0,0.46,0.26), size:1.5,  L:0.85, mass:0.92},
+];
+const sunVert=`varying vec3 vLP; void main(){vLP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
+const sunFrag=NOISE+`
+uniform vec3 uCol; uniform float uTime,uInt; varying vec3 vLP;
+void main(){ vec3 p=normalize(vLP);
+ float n=fbm(p*3.0+uTime*0.12); float n2=fbm(p*8.0-uTime*0.22);
+ float g=mix(n,n2,0.5); float hot=smoothstep(0.5,0.86,g); float spot=smoothstep(0.22,0.05,g);
+ vec3 col=uCol*(0.55+1.5*g)+uCol*hot*1.4; col*=(1.0-0.45*spot);
+ gl_FragColor=vec4(col*uInt,1.0);}`;
+
+const suns=[];
+STAR_DEF.forEach((def,i)=>{
+  const mat=new THREE.ShaderMaterial({uniforms:{uCol:{value:def.color.clone()},uTime:{value:0},uInt:{value:1.7}},
+     vertexShader:sunVert, fragmentShader:sunFrag});
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(def.size, 40,40), mat);
+  world.add(mesh);
+  // 光晕精灵
+  const cv=document.createElement('canvas'); cv.width=cv.height=128; const cx=cv.getContext('2d');
+  const gr=cx.createRadialGradient(64,64,0,64,64,64);
+  gr.addColorStop(0,'rgba(255,255,255,0.9)'); gr.addColorStop(.25,'rgba(255,255,255,0.5)');
+  gr.addColorStop(1,'rgba(255,255,255,0)'); cx.fillStyle=gr; cx.fillRect(0,0,128,128);
+  const tex=new THREE.CanvasTexture(cv);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,color:def.color.clone(),
+     blending:THREE.AdditiveBlending,depthWrite:false,opacity:0.9}));
+  sp.scale.setScalar(def.size*9); mesh.add(sp);
+  suns.push({def,mesh,mat,sp, p:new THREE.Vector3(),v:new THREE.Vector3(),a:new THREE.Vector3(),m:def.mass});
+});
+
+/* ============================================================= 行星 三体星 */
+const planetVert=`varying vec3 vN; varying vec3 vW; varying vec3 vLP;
+void main(){ vLP=position; vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz;
+ vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w;}`;
+const planetFrag=NOISE+`
+uniform vec3 uCamPos,uSunDir[3],uSunCol[3]; uniform float uSunInt[3];
+uniform float uTime,uHot,uCold,uCiv,uSeed;
+varying vec3 vN,vW,vLP;
+void main(){
+ vec3 N=normalize(vN); vec3 p=normalize(vLP);
+ float cont=fbm(p*2.2+uSeed); float detail=fbm(p*7.0+uSeed*1.7);
+ float h=cont*0.72+detail*0.28;
+ vec3 low=vec3(0.16,0.12,0.10), mid=vec3(0.44,0.31,0.22), hi=vec3(0.64,0.57,0.47);
+ vec3 rock=mix(low,mid,smoothstep(0.25,0.55,h)); rock=mix(rock,hi,smoothstep(0.55,0.82,h));
+ float crack=smoothstep(0.03,0.0,abs(fbm(p*4.0+10.0)-0.5)-0.02);
+ rock*= (1.0-0.5*crack);
+ vec3 lit=vec3(0.0); float day=0.0;
+ for(int i=0;i<3;i++){ float d=max(dot(N,normalize(uSunDir[i])),0.0);
+   lit+=rock*uSunCol[i]*d*uSunInt[i]; day+=d*uSunInt[i]; }
+ vec3 col=rock*0.05+lit;
+ float lava=smoothstep(0.46,0.2,h);
+ vec3 lavaCol=mix(vec3(1.0,0.32,0.05),vec3(1.0,0.85,0.4),detail);
+ col=mix(col,col+lavaCol*1.7,clamp(uHot,0.0,1.0)*lava);
+ col+=lavaCol*uHot*crack*1.3;
+ float ice=clamp(uCold,0.0,1.0);
+ col=mix(col,mix(col,vec3(0.82,0.9,1.0),0.72),ice*(0.4+0.6*smoothstep(0.4,0.85,h)));
+ float night=1.0-clamp(day,0.0,1.0);
+ float cty=fbm(p*24.0+uSeed*3.0);
+ float city=smoothstep(0.79,0.84,cty)*night*uCiv;
+ col+=vec3(1.0,0.74,0.4)*city*1.6;
+ gl_FragColor=vec4(col,1.0);}`;
+const planetUni={
+  uTime:{value:0}, uCamPos:{value:new THREE.Vector3()},
+  uSunDir:{value:[new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0),new THREE.Vector3(0,0,1)]},
+  uSunCol:{value:STAR_DEF.map(s=>s.color.clone())},
+  uSunInt:{value:[1,0.5,0.3]}, uHot:{value:0}, uCold:{value:0}, uCiv:{value:0},
+  uSeed:{value:Math.random()*40},
+};
+const PLANET_R=0.95;
+const planet=new THREE.Mesh(new THREE.SphereGeometry(PLANET_R,64,64),
+  new THREE.ShaderMaterial({uniforms:planetUni,vertexShader:planetVert,fragmentShader:planetFrag}));
+world.add(planet);
+const planetBody={p:new THREE.Vector3(),v:new THREE.Vector3(),a:new THREE.Vector3()};
+
+/* 大气层 */
+const atmoUni={uCamPos:{value:new THREE.Vector3()},uCol:{value:new THREE.Color(0.4,0.7,1.0)},uPow:{value:3.2}};
+const atmo=new THREE.Mesh(new THREE.SphereGeometry(PLANET_R*1.07,48,48),
+  new THREE.ShaderMaterial({uniforms:atmoUni,transparent:true,blending:THREE.AdditiveBlending,
+   depthWrite:false,
+   vertexShader:`varying vec3 vN; varying vec3 vW; void main(){vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;
+     vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w;}`,
+   fragmentShader:`uniform vec3 uCamPos,uCol; uniform float uPow; varying vec3 vN,vW;
+     void main(){vec3 V=normalize(uCamPos-vW); float f=pow(1.0-max(dot(normalize(vN),V),0.0),uPow);
+       gl_FragColor=vec4(uCol*f,f);}`}));
+world.add(atmo);
+
+/* 行星轨迹 */
+const TRAIL_N=420; const trailPos=new Float32Array(TRAIL_N*3); let trailHead=0,trailFill=0;
+const trailGeo=new THREE.BufferGeometry();
+trailGeo.setAttribute('position',new THREE.BufferAttribute(trailPos,3));
+const trail=new THREE.Line(trailGeo,new THREE.LineBasicMaterial({color:0x5fc8ff,transparent:true,opacity:0.35,depthWrite:false}));
+world.add(trail);
+
+/* ============================================================= 物理：三体引力 */
+const G=1.25, SOFT=0.45, SOFT2=SOFT*SOFT;
+function rand(a,b){return a+Math.random()*(b-a);}
+function seedSystem(){
+  // 三恒星：随机三角 + 旋转速度 + 扰动
+  const R0=rand(11,15), spin=rand(-1,1)>0?1:-1;
+  const baseA=Math.random()*6.283;
+  let cx=0,cy=0,cz=0,mt=0;
+  suns.forEach((s,i)=>{
+    const ang=baseA+i*2.094+rand(-0.25,0.25); const r=R0*rand(0.82,1.18);
+    s.p.set(Math.cos(ang)*r, rand(-2.2,2.2), Math.sin(ang)*r);
+    cx+=s.p.x*s.m; cy+=s.p.y*s.m; cz+=s.p.z*s.m; mt+=s.m;
+  });
+  cx/=mt;cy/=mt;cz/=mt;
+  const Mtot=suns.reduce((a,s)=>a+s.m,0);
+  suns.forEach(s=>{
+    s.p.sub(new THREE.Vector3(cx,cy,cz));
+    const r=s.p.length()||1; const vmag=Math.sqrt(G*Mtot/r)*rand(0.55,0.72)*spin;
+    // 切向速度（绕 y 轴）+ 扰动
+    s.v.set(-s.p.z, 0, s.p.x).normalize().multiplyScalar(vmag);
+    s.v.x+=rand(-0.25,0.25); s.v.y+=rand(-0.2,0.2); s.v.z+=rand(-0.25,0.25);
+    s.a.set(0,0,0);
+  });
+  zeroMomentum();
+  seedPlanet();
+}
+function zeroMomentum(){
+  let px=0,py=0,pz=0,mt=0; suns.forEach(s=>{px+=s.v.x*s.m;py+=s.v.y*s.m;pz+=s.v.z*s.m;mt+=s.m;});
+  suns.forEach(s=>{ s.v.x-=px/mt; s.v.y-=py/mt; s.v.z-=pz/mt; });
+}
+function seedPlanet(){
+  const host=suns[Math.floor(Math.random()*3)];
+  const dir=new THREE.Vector3(rand(-1,1),rand(-.3,.3),rand(-1,1)).normalize();
+  const r=rand(4.5,7);
+  planetBody.p.copy(host.p).addScaledVector(dir,r);
+  const vmag=Math.sqrt(G*host.m/r)*rand(0.85,1.05);
+  const tang=new THREE.Vector3().crossVectors(dir,new THREE.Vector3(0,1,0)).normalize();
+  planetBody.v.copy(host.v).addScaledVector(tang,vmag);
+  planetBody.a.set(0,0,0);
+  trailFill=0; trailHead=0;
+}
+function starAcc(){
+  for(const s of suns) s.a.set(0,0,0);
+  for(let i=0;i<3;i++)for(let j=i+1;j<3;j++){
+    const A=suns[i],B=suns[j]; const dx=B.p.x-A.p.x,dy=B.p.y-A.p.y,dz=B.p.z-A.p.z;
+    const r2=dx*dx+dy*dy+dz*dz+SOFT2; const inv=1/Math.sqrt(r2); const f=G/r2;
+    A.a.x+=f*B.m*dx*inv; A.a.y+=f*B.m*dy*inv; A.a.z+=f*B.m*dz*inv;
+    B.a.x-=f*A.m*dx*inv; B.a.y-=f*A.m*dy*inv; B.a.z-=f*A.m*dz*inv;
+  }
+}
+function planetAcc(out){
+  out.set(0,0,0);
+  for(const s of suns){
+    const dx=s.p.x-planetBody.p.x,dy=s.p.y-planetBody.p.y,dz=s.p.z-planetBody.p.z;
+    const r2=dx*dx+dy*dy+dz*dz+SOFT2; const inv=1/Math.sqrt(r2); const f=G*s.m/r2;
+    out.x+=f*dx*inv; out.y+=f*dy*inv; out.z+=f*dz*inv;
+  }
+}
+const _pa=new THREE.Vector3();
+function physics(dt){
+  const sub=6, h=dt/sub;
+  for(let s=0;s<sub;s++){
+    starAcc();
+    for(const st of suns){
+      st.v.addScaledVector(st.a,0.5*h); st.p.addScaledVector(st.v,h);
+    }
+    starAcc();
+    for(const st of suns){ st.v.addScaledVector(st.a,0.5*h); }
+    // 行星（受三恒星，不反作用）
+    planetAcc(_pa); planetBody.v.addScaledVector(_pa,0.5*h);
+    planetBody.p.addScaledVector(planetBody.v,h);
+    planetAcc(_pa); planetBody.v.addScaledVector(_pa,0.5*h);
+    if(planetBody.v.length()>40) planetBody.v.multiplyScalar(40/planetBody.v.length());
+  }
+}
+function bary(){const b=new THREE.Vector3();let mt=0;suns.forEach(s=>{b.addScaledVector(s.p,s.m);mt+=s.m;});return b.multiplyScalar(1/mt);}
+function checkStability(){
+  // 恒星弥散 → 星系重组；行星被抛出 → 长夜
+  let maxd=0; for(let i=0;i<3;i++)for(let j=i+1;j<3;j++) maxd=Math.max(maxd,suns[i].p.distanceTo(suns[j].p));
+  const b=bary();
+  if(maxd>78 || suns.some(s=>s.p.distanceTo(b)>60)){
+    onCataclysm('星系解体 · 一颗太阳被甩入深空，整个文明在剧变中湮灭');
+    seedSystem(); return;
+  }
+  if(planetBody.p.distanceTo(b)>150){
+    onCataclysm('行星脱离恒星系 · 坠入永恒长夜，文明在绝对零度中终结');
+    seedPlanet();
+  }
+}
+
+/* ============================================================= 文明 / 纪元 */
+const civ={no:1, tech:0, best:1, bestTech:0, hydrated:true, auto:true, simYears:0,
+  era:'stable', stableTimer:0, dieCooldown:0};
+function tempFromFlux(flux){ return 22+55*Math.log10(Math.max(flux,1e-6)/0.013); }
+let lastTemp=22, lastFlux=0;
+function fluxAt(){
+  let f=0; for(const s of suns){ const d2=planetBody.p.distanceToSquared(s.p)+SOFT2; f+=s.def.L/d2; }
+  return f;
+}
+const EVENT_CD={}; function once(key,cd,fn){const t=performance.now(); if((EVENT_CD[key]||0)<t){EVENT_CD[key]=t+cd; fn();}}
+function onCataclysm(msg){
+  civ.no++; civ.tech*=0.10; civ.hydrated=false;
+  toast(msg,'bad'); Audio.ping('disaster');
+}
+function updateCiv(dt, temp, flux){
+  civ.dieCooldown=Math.max(0,civ.dieCooldown-dt);
+  const comfy = temp>-8 && temp<48;
+  // 纪元判定
+  if(comfy){ civ.stableTimer+=dt; } else { civ.stableTimer=0; }
+  const newEra = comfy ? 'stable':'chaos';
+  if(newEra!==civ.era){
+    civ.era=newEra;
+    if(newEra==='stable'){ toast('恒纪元降临 · 文明苏醒','good'); Audio.ping('stable'); }
+    else { toast('乱纪元！立即脱水以求生','bad'); Audio.ping('chaos'); }
+  }
+  // 自动避险
+  if(civ.auto){
+    if(!comfy && civ.hydrated && (temp>70||temp<-50)) setHydrate(false,true);
+    if(comfy && !civ.hydrated && civ.stableTimer>1.2) setHydrate(true,true);
+  }
+  // 进步（恒纪元 + 浸泡）
+  if(comfy && civ.hydrated){
+    const q=1-Math.min(1,Math.abs(temp-20)/40);
+    civ.tech=Math.min(100, civ.tech+dt*2.4*(0.4+0.6*q));
+    if(civ.tech>civ.bestTech){civ.bestTech=civ.tech; civ.best=civ.no;}
+  }
+  // 灾难致死（浸泡时遭极端）
+  const extreme = temp>125 || temp<-95;
+  // 大撕裂：恒星过近
+  let minSunD=1e9; for(const s of suns) minSunD=Math.min(minSunD, planetBody.p.distanceTo(s.p));
+  const tidal = minSunD < 2.0;
+  if((extreme||tidal) && civ.hydrated && civ.dieCooldown<=0){
+    const reason = tidal? '一颗太阳掠过近地点 · 大撕裂将一切焚为齑粉'
+                  : temp>0? `三日凌空 · ${temp.toFixed(0)}°C 的炼狱吞没了来不及脱水的种群`
+                  : `永夜严寒 · ${temp.toFixed(0)}°C 冻结了整个文明`;
+    civ.no++; civ.tech*=0.12; civ.hydrated=false; civ.dieCooldown=4;
+    toast('第 '+(civ.no-1)+' 号文明毁灭 · '+reason,'bad'); Audio.ping('disaster');
+  }
+  civ.simYears+=dt;
+}
+function setHydrate(v, silent){
+  if(civ.hydrated===v) return; civ.hydrated=v;
+  if(!silent) Audio.ping(v?'wet':'dry');
+  if(!silent) toast(v?'浸泡 · 种群展开复苏':'脱水 · 种群收卷储存','info');
+}
+
+/* ============================================================= 标签 */
+function mkLabel(text,color){
+  const el=document.createElement('div'); el.className='wlabel';
+  el.innerHTML=`<span class="d" style="background:${color};box-shadow:0 0 8px ${color}"></span>${text}`;
+  el.style.color=color; document.body.appendChild(el); return el;
+}
+const labels=[
+  ...suns.map((s,i)=>({el:mkLabel(s.def.nm,'#'+s.def.color.clone().getHexString()),obj:s.mesh})),
+  {el:mkLabel('三体星','#7fe0ff'),obj:planet},
+];
+const _v=new THREE.Vector3();
+function updateLabels(){
+  for(const L of labels){
+    L.obj.getWorldPosition(_v); _v.project(camera);
+    const vis=_v.z<1 && _v.x>-1.1&&_v.x<1.1&&_v.y>-1.1&&_v.y<1.1;
+    L.el.style.opacity=vis?1:0;
+    if(vis){ L.el.style.left=(_v.x*0.5+0.5)*innerWidth+'px';
+             L.el.style.top=(-_v.y*0.5+0.5)*innerHeight+'px'; }
+  }
+}
+
+/* ============================================================= 镜头 */
+let camMode='overview'; const camTarget=new THREE.Vector3(); let prevPlanet=new THREE.Vector3();
+function setCam(mode){
+  camMode=mode; document.querySelectorAll('#camSeg .btn').forEach(b=>b.classList.toggle('on',b.dataset.cam===mode));
+  controls.enabled = (mode==='overview'||mode==='follow');
+  Audio.ping('click');
+  if(mode==='overview'){ controls.minDistance=8; controls.maxDistance=320; }
+  else { controls.minDistance=2.2; controls.maxDistance=320; }
+  prevPlanet.copy(planet.position);
+}
+const _pw=new THREE.Vector3(),_bw=new THREE.Vector3(),_avg=new THREE.Vector3();
+function updateCamera(dt){
+  planet.getWorldPosition(_pw);
+  if(camMode==='overview'){
+    _bw.copy(bary());
+    controls.target.lerp(_bw,Math.min(1,dt*1.5));
+  } else if(camMode==='follow'){
+    const delta=_pw.clone().sub(prevPlanet); camera.position.add(delta);
+    controls.target.copy(_pw);
+  } else if(camMode==='surface'){
+    const n=camera.position.clone().sub(_pw).normalize();
+    camera.position.copy(_pw).addScaledVector(n,PLANET_R*1.55);
+    // 朝向最近/最亮的太阳
+    _avg.set(0,0,0); suns.forEach(s=>_avg.add(s.mesh.position)); _avg.multiplyScalar(1/3);
+    controls.target.copy(_avg);
+  } else if(camMode==='sky'){
+    _avg.set(0,0,0); suns.forEach(s=>_avg.add(s.mesh.position)); _avg.multiplyScalar(1/3);
+    const back=_pw.clone().sub(_avg).normalize();
+    camera.position.copy(_pw).addScaledVector(back,5).add(new THREE.Vector3(0,1.5,0));
+    controls.target.lerp(_avg,Math.min(1,dt*2));
+  }
+  prevPlanet.copy(_pw);
+}
+
+/* ============================================================= 事件提示 */
+function toast(text,kind){
+  const box=document.getElementById('toast'); const el=document.createElement('div');
+  el.className='toast '+(kind||'info'); el.textContent=text; box.appendChild(el);
+  setTimeout(()=>el.remove(),3300);
+  while(box.children.length>3) box.firstChild.remove();
+}
+
+/* ============================================================= 主循环 */
+let playing=false, speed=1.0, t0=performance.now();
+const clock=new THREE.Clock(); let acc=0;
+function syncMeshes(){
+  suns.forEach(s=>s.mesh.position.copy(s.p));
+  planet.position.copy(planetBody.p); atmo.position.copy(planetBody.p);
+  planet.rotation.y+=0.0015;
+}
+function pushTrail(){
+  trailPos[trailHead*3]=planetBody.p.x; trailPos[trailHead*3+1]=planetBody.p.y; trailPos[trailHead*3+2]=planetBody.p.z;
+  trailHead=(trailHead+1)%TRAIL_N; trailFill=Math.min(TRAIL_N,trailFill+1);
+  // 重排为连续序列
+  const arr=trailGeo.attributes.position.array;
+  for(let i=0;i<trailFill;i++){ const idx=(trailHead-trailFill+i+TRAIL_N*2)%TRAIL_N;
+    arr[i*3]=trailPos[idx*3]; arr[i*3+1]=trailPos[idx*3+1]; arr[i*3+2]=trailPos[idx*3+2]; }
+  trailGeo.setDrawRange(0,trailFill); trailGeo.attributes.position.needsUpdate=true;
+}
+let frame=0;
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(0.05, clock.getDelta());
+  const t=performance.now()*0.001;
+  // 物理
+  if(playing && !flat.active){
+    const sdt=dt*speed;
+    physics(sdt);
+    acc+=sdt; if(acc>0.12){ pushTrail(); acc=0; }
+    frame++; if(frame%12===0) checkStability();
+  }
+  syncMeshes();
+  // 光照/温度
+  const flux=fluxAt(); const temp=tempFromFlux(flux); lastTemp=temp; lastFlux=flux;
+  for(let i=0;i<3;i++){
+    const s=suns[i]; const d2=planetBody.p.distanceToSquared(s.p)+SOFT2;
+    planetUni.uSunDir.value[i].copy(s.p).sub(planetBody.p).normalize();
+    planetUni.uSunCol.value[i].copy(s.def.color);
+    planetUni.uSunInt.value[i]=Math.min(2.6, s.def.L/d2*60);
+    s.mat.uniforms.uTime.value=t;
+  }
+  planetUni.uTime.value=t; planet.getWorldPosition(_pw); camera.getWorldPosition(_v);
+  planetUni.uCamPos.value.copy(camera.position);
+  planetUni.uHot.value = THREE.MathUtils.clamp((temp-55)/90,0,1);
+  planetUni.uCold.value= THREE.MathUtils.clamp((-temp-15)/90,0,1);
+  planetUni.uCiv.value = civ.hydrated? THREE.MathUtils.clamp(civ.tech/55,0,1):0.0;
+  atmoUni.uCamPos.value.copy(camera.position);
+  atmoUni.uCol.value.setRGB(
+     0.35+planetUni.uHot.value*0.65, 0.6-planetUni.uHot.value*0.3+planetUni.uCold.value*0.3, 1.0-planetUni.uHot.value*0.7);
+  // 文明
+  if(playing && !flat.active) updateCiv(dt*Math.max(1,speed), temp, flux);
+  // 声音
+  Audio.setEnv(flux, temp);
+  // 镜头/标签/HUD
+  updateCamera(dt); controls.update(); updateLabels();
+  if(frame%4===0) updateHUD(temp,flux);
+  // 二向箔
+  if(flat.active) stepFlatten(dt);
+  composer.render();
+}
+
+/* ============================================================= HUD 更新 */
+const $=id=>document.getElementById(id);
+function updateHUD(temp,flux){
+  const chaos=civ.era==='chaos';
+  const b=$('eraBadge'); b.textContent=chaos?'乱纪元':'恒纪元';
+  b.className='badge '+(chaos?'era-chaos':'era-stable');
+  $('eraDur').textContent = chaos? '极端环境中…' : '稳定已持续 '+civ.stableTimer.toFixed(0)+' 时';
+  $('eraYr').firstChild.textContent='已历 '+Math.floor(civ.simYears)+' 时';
+  const tcol = temp>60?'#ff7a5a': temp<-20?'#7fb6ff':'#eaf4ff';
+  $('temp').textContent=temp.toFixed(0)+'°C'; $('temp').style.color=tcol;
+  $('flux').textContent=(flux*1000).toFixed(1);
+  $('civNo').textContent='第 '+civ.no+' 号文明';
+  $('techPct').textContent=civ.tech.toFixed(0)+'%'; $('techBar').style.width=civ.tech+'%';
+  const pop=$('pop');
+  if(civ.hydrated){pop.textContent='浸泡 · 活跃';pop.className='v pop-wet';}
+  else {pop.textContent='脱水 · 休眠';pop.className='v pop-dry';}
+  $('best').textContent='第 '+civ.best+' 号 / '+civ.bestTech.toFixed(0)+'%';
+  // 三日方位
+  const ds=suns.map(s=>planetBody.p.distanceTo(s.p));
+  let omen=''; let near=0,far=0;
+  suns.forEach((s,i)=>{
+    $('sd'+i).style.color='#'+s.def.color.clone().getHexString();
+    const d=ds[i]; let cls='',label=d.toFixed(1);
+    if(d<6){cls='near';label='逼近 '+d.toFixed(1);near++;}
+    else if(d>32){cls='far';label='飞星 '+d.toFixed(0);far++;}
+    else label='距 '+d.toFixed(1);
+    const e=$('ss'+i); e.textContent=label; e.className='st mono'+(cls?' '+cls:'');
+  });
+  // 三日连珠：从行星看三日近似共线
+  const dir=suns.map(s=>s.p.clone().sub(planetBody.p).normalize());
+  const aligned = dir[0].dot(dir[1])>0.9 && dir[0].dot(dir[2])>0.9;
+  if(near>=2) omen='⚠ 多日逼近 · 大撕裂之兆';
+  else if(near===1 && temp>90) omen='☀ 三日凌空 · 烈焰焚天';
+  else if(far>=2) omen='❄ 飞星不动 · 长夜将至';
+  else if(aligned) omen='✦ 三日连珠 · 大凶之相';
+  else omen='三日运行如常';
+  $('omen').textContent=omen;
+  if(near>=2) once('tear',6000,()=>toast('大撕裂逼近！','bad'));
+  if(aligned) once('align',8000,()=>toast('三日连珠 · 大凶','bad'));
+  if(far>=2) once('fly',9000,()=>toast('飞星不动 · 长夜降临','info'));
+}
+
+/* ============================================================= 二向箔 */
+const flat={active:false,prog:0,done:false};
+function startFlatten(){
+  if(flat.active) return; flat.active=true; flat.prog=0; flat.done=false;
+  playing=false; updatePlayBtn();
+  Audio.ping('foil');
+  const fc=$('flatcap'); fc.querySelector('.l1').textContent='二向箔展开 · 维度跌落';
+  fc.querySelector('.l2').textContent='DIMENSIONAL  STRIKE';
+  fc.style.opacity=1;
+  document.querySelectorAll('.hideable').forEach(e=>e.classList.add('dim'));
+}
+function stepFlatten(dt){
+  if(flat.done) return;
+  flat.prog=Math.min(1,flat.prog+dt*0.22);
+  const e=flat.prog*flat.prog;
+  world.scale.z = 1-(1-0.012)*e;
+  // 镜头转到正对 XY 平面
+  const want=new THREE.Vector3(0,0, 60+ e*22);
+  camera.position.lerp(want, Math.min(1,dt*1.2));
+  controls.target.lerp(bary().setZ(0), Math.min(1,dt*1.2));
+  bloom.strength = (isMobile?0.85:1.05)*(1-e*0.7);
+  if(flat.prog>=1 && !flat.done){
+    flat.done=true;
+    const fc=$('flatcap');
+    fc.querySelector('.l1').textContent='“这是我送给三体世界的礼物——把它做成了一幅画。”';
+    fc.querySelector('.l2').textContent='—— 二向箔 · 降维打击';
+    $('restartBtn').style.display='block';
+  }
+}
+function restartUniverse(){
+  flat.active=false; flat.done=false; flat.prog=0;
+  world.scale.set(1,1,1); bloom.strength=isMobile?0.85:1.05;
+  $('flatcap').style.opacity=0; $('restartBtn').style.display='none';
+  document.querySelectorAll('.hideable').forEach(e=>e.classList.remove('dim'));
+  camera.position.set(0,20,52); controls.target.set(0,0,0);
+  seedSystem(); civ.no++; civ.tech=0; setCam('overview');
+  playing=true; updatePlayBtn(); Audio.ping('wet');
+  toast('宇宙重启 · 新的三体世界诞生','good');
+}
+
+/* ============================================================= UI 绑定 */
+function updatePlayBtn(){const b=$('btnPlay'); b.querySelector('.ic').textContent=playing?'⏸':'▶';
+  b.querySelector('span:last-child').textContent=playing?'暂停':'播放';}
+$('btnPlay').onclick=()=>{playing=!playing; updatePlayBtn(); Audio.ping('click');};
+const SPDS=[0.25,0.5,1,2,4,8]; let spdI=2;
+function applySpd(){speed=SPDS[spdI]; $('spdLbl').textContent=speed+'×';}
+$('spdUp').onclick=()=>{spdI=Math.min(SPDS.length-1,spdI+1);applySpd();Audio.ping('click');};
+$('spdDown').onclick=()=>{spdI=Math.max(0,spdI-1);applySpd();Audio.ping('click');};
+document.querySelectorAll('#camSeg .btn').forEach(b=>b.onclick=()=>setCam(b.dataset.cam));
+$('btnDry').onclick=()=>{setHydrate(!civ.hydrated);
+  $('btnDry').querySelector('span:last-child').textContent=civ.hydrated?'脱水':'浸泡';
+  $('btnDry').querySelector('.ic').textContent=civ.hydrated?'🌀':'💧';};
+$('btnAuto').onclick=()=>{civ.auto=!civ.auto; $('btnAuto').classList.toggle('on',civ.auto); Audio.ping('click');
+  toast(civ.auto?'自动避险：开 · 文明将自行脱水/浸泡':'自动避险：关 · 由你掌控存亡','info');};
+$('btnReseed').onclick=()=>{seedSystem(); civ.no++; civ.tech=0; toast('星系重置 · 新的三日开始运行','info'); Audio.ping('chaos');};
+$('btnSound').onclick=()=>{Audio.toggle(!Audio.on); $('btnSound').classList.toggle('on',Audio.on);
+  $('btnSound').querySelector('.ic').textContent=Audio.on?'🔊':'🔇';};
+$('btnFoil').onclick=()=>{ if(confirm('展开二向箔将把整个三体世界压成二维（一次演示）。继续？')) startFlatten(); };
+$('restartBtn').onclick=restartUniverse;
+
+/* ---- 百科 ---- */
+const CODEX=[
+ ['三体问题','THE THREE-BODY PROBLEM',`<p>三体星距太阳系约 <b>4.22 光年</b>，位于<b>半人马座</b>方向。它所在的恒星系拥有<b>三颗太阳</b>。</p><p>两个天体在引力下的运动可以精确求解；可一旦加入第三颗，<b>三体在万有引力下的运动便不存在通用的解析解</b>——这就是经典力学三百年未竟的「三体问题」。系统对初始条件<b>极端敏感</b>，长期演化无法预测，呈现<b>混沌</b>。</p><p>你眼前的模拟正是真实的牛顿引力积分：三颗太阳彼此追逐、捕获、又甩开，行星在它们之间沉浮。没有两次运行会完全相同。</p>`],
+ ['恒纪元','STABLE ERA',`<p><b>恒纪元</b>是行星被某一颗太阳<b>稳定捕获</b>、气候温和可预测的时期。三体人会从脱水状态<b>浸泡复苏</b>，建造城市、发展科技、积累文明。</p><p>但恒纪元从不长久——它的长度从几天到几个世纪不等，<b>何时结束无人能算</b>。文明在繁荣的巅峰，永远悬着乱纪元的达摩克利斯之剑。</p>`],
+ ['乱纪元','CHAOTIC ERA',`<p><b>乱纪元</b>是三颗太阳无规则主宰天空的时期，气候在<b>极寒与酷热之间剧烈跳变</b>：太阳可能三日凌空将大地烤焦，也可能全部远遁、让世界坠入接近绝对零度的永夜。</p><p>乱纪元降临前往往只有极短的预兆。为了存活，整个种群必须在灾难到来前<b>完成脱水</b>，化为可储存的「干茧」躲过浩劫。</p>`],
+ ['脱水与浸泡','DEHYDRATION',`<p>三体人进化出了惊人的生存本领：在乱纪元来临前，他们能排出体内全部水分，把自己<b>脱水</b>成一卷薄如干草的「人干」，可被层层堆叠收入地窖，渡过几十年乃至几百年的灾变。</p><p>当恒纪元回归、大地回暖，干茧被投入水中<b>浸泡复苏</b>，文明在一夜之间重新苏醒。</p><p class="q">脱水得太晚，会被烈日烤成灰烬；浸泡得太早，会被寒潮冻成冰碴。生存就是一场与三日的赌博。</p>`],
+ ['三日凌空','THREE SUNS ALIGNED',`<p>当三颗太阳同时高悬天顶，<b>三日凌空</b>降临。地表温度飙升至数百度，岩石软化、海洋蒸腾，任何来不及脱水的生命都会在瞬间化为焦炭。</p><p>这是乱纪元最致命的灾难之一。在三体游戏中，玩家曾亲眼目睹一座文明在三日凌空下灰飞烟灭。</p>`],
+ ['飞星不动','THE FLYING STARS',`<p>当一颗太阳远离行星，它在天空中缩成一个明亮的光点，看上去如同一颗<b>飞星</b>。<b>「飞星不动」</b>是三体世界中极不祥的征兆——它意味着多颗太阳同时远离，<b>严寒与长夜即将来临</b>。</p><p>三体人以飞星的数目与位置占卜未来，却终究算不准混沌的天意。</p>`],
+ ['三日连珠 / 大撕裂','SYZYGY & THE GREAT RIP',`<p><b>三日连珠</b>：三颗太阳在天空中连成一线，被视为大凶之相，往往伴随引力的剧烈拉扯。</p><p><b>大撕裂</b>：当一颗太阳从近地点掠过，恐怖的<b>潮汐力</b>会把行星上的一切撕碎、抛飞，甚至剥离整片地壳。在三体的历史上，有的文明正是被一次近距离的恒星掠过彻底终结。</p>`],
+ ['文明的轮回','192 CIVILIZATIONS',`<p>在小说设定中，三体世界的文明已经被毁灭、又重生了<b>近两百次</b>。每一代文明都从蛮荒起步，在恒纪元里艰难积累，却几乎总是倒在下一场乱纪元的灾变里。</p><p>游戏中出现的<b>「第184号文明」「第192号文明」</b>正是这一轮回的编号。正是这绝望的循环，让三体人放弃了自己的世界，决意<b>远征四光年外那颗拥有稳定太阳的蓝色星球——地球</b>。</p>`],
+ ['三体游戏','THE GAME',`<p>地球三体组织用一款名为《三体》的<b>全息游戏</b>向人类揭示这个世界。玩家在游戏中遇见<b>周文王、墨子、哥白尼、秦始皇、牛顿、冯·诺依曼、爱因斯坦</b>等历代智者，他们各自提出对三日运行规律的解释。</p><p>最震撼的一幕：<b>秦始皇用三千万士兵摆出一台「人列计算机」</b>，士兵手持黑白旗充当逻辑门，冯·诺依曼据此编程，试图算出三体运动——这是对计算本质的惊人想象。</p>`],
+ ['红岸与叶文洁','RED COAST',`<p>文化大革命期间，天体物理学家<b>叶文洁</b>在<b>红岸基地</b>用太阳作为天线放大器，向宇宙发出了人类的第一声呼喊。</p><p>八年后，她收到来自三体世界一位监听员的回信：<b>「不要回答！不要回答！不要回答！」</b>——这是一位心怀慈悲的三体人，警告地球不要暴露坐标。但对人类彻底失望的叶文洁，按下了回复键，<b>暴露了地球的位置</b>，三体舰队由此启程。</p>`],
+ ['智子','THE SOPHON',`<p>三体人将一颗<b>质子</b>在高维度展开、蚀刻上电路，再收缩回十一维，制成了拥有智能的超级粒子——<b>智子</b>。两个智子以量子纠缠瞬时通讯，被发射到地球。</p><p>它们潜入粒子加速器制造混乱，<b>锁死了人类基础物理学的进步</b>；又能监视地球上的一举一动。「主不在乎」「你们是虫子」——智子让三体人得以隔着四光年俯视并嘲弄人类。</p>`],
+ ['三体舰队与水滴','THE FLEET & DROPLET',`<p>三体第一舰队以约<b>光速 1/100</b> 向地球进发，需航行<b>四百余年</b>。先期抵达的是一个由<b>强互作用力材料</b>制成的探测器，外形是一颗绝对光滑、完美对称的水珠，人类称之为<b>「水滴」</b>。</p><p>人类倾尽国力建造了两千艘战舰的太空舰队迎接它，却在<b>末日之战</b>中亲眼目睹：单独一颗水滴以雷霆之势贯穿、撕裂整支舰队，几乎全军覆没。强弱之差，犹如虫子之于巨灵。</p>`],
+ ['古筝行动','OPERATION GUZHENG',`<p>为夺取「审判日」号巨轮上的三体情报，人类在巴拿马运河两岸架起几十根<b>「飞刃」纳米丝</b>。当巨轮驶过，纳米丝如<b>古筝之弦</b>将整艘船连同船上的人无声地切成数十片薄片。</p><p>这是人类用尚存的纳米科技完成的一次冷酷而精密的斩首——也预示了在更高维文明面前，人类终将面对怎样的力量。</p>`],
+ ['黑暗森林','DARK FOREST',`<p>面壁者<b>罗辑</b>最终参透了<b>宇宙社会学</b>的两条公理：<b>生存是文明的第一需要；文明不断增长扩张，而宇宙物质总量保持不变。</b>由此推出令人战栗的结论——</p><p class="q">宇宙就是一座黑暗森林，每个文明都是带枪的猎人……他必须小心，因为林中到处都有与他一样潜行的猎人。如果他发现了别的生命，能做的只有一件事：开枪消灭之。</p><p>罗辑以<b>引力波广播坐标</b>为要挟，与三体世界达成了脆弱的「威慑平衡」，为地球赢得了半个世纪的喘息。</p>`],
+ ['二向箔','THE DUAL-VECTOR FOIL',`<p>在更高等文明眼中，降维是最廉价的清理方式。<b>歌者文明</b>随手向太阳系投下一片<b>二向箔</b>——一个能将<b>三维空间跌落为二维</b>的武器。</p><p>整个太阳系，连同行星、飞船与文明，被缓缓压入一幅无限延展、绝对平整的<b>二维画卷</b>，永远定格其中。</p><p class="q">这是我送给你们的礼物。点击控制栏的「二向箔」，亲眼看看三维的三体世界如何跌落成一幅画。</p>`],
+ ['给岁月以文明','THEMES',`<p>《三体》三部曲（《三体》《黑暗森林》《死神永生》）是<b>刘慈欣</b>的史诗，2015 年凭第一部斩获<b>雨果奖最佳长篇</b>，是首部获此殊荣的亚洲科幻小说。</p><p class="q">弱小和无知不是生存的障碍，傲慢才是。<br>给岁月以文明，而不是给文明以岁月。<br>我们都是阴沟里的虫子，但总还是得有人仰望星空。</p>`],
+];
+const nav=$('codexNav'), content=$('codexContent');
+CODEX.forEach((c,i)=>{const it=document.createElement('div'); it.className='it'+(i===0?' on':'');
+  it.textContent=c[0]; it.onclick=()=>showCodex(i); nav.appendChild(it);});
+function showCodex(i){
+  document.querySelectorAll('#codexNav .it').forEach((e,k)=>e.classList.toggle('on',k===i));
+  const c=CODEX[i]; content.innerHTML=`<h3>${c[0]}</h3><div class="tag">${c[1]}</div>${c[2]}`;
+  content.scrollTop=0; Audio.ping('click');
+}
+showCodex(0);
+$('btnCodex').onclick=()=>{$('codex').classList.add('open'); Audio.ping('click');};
+$('codexClose').onclick=()=>{$('codex').classList.remove('open'); Audio.ping('click');};
+$('codex').onclick=e=>{if(e.target.id==='codex')$('codex').classList.remove('open');};
+
+/* ---- 进入 ---- */
+$('enter').onclick=()=>{
+  Audio.init();
+  const intro=$('intro'); intro.style.opacity=0;
+  setTimeout(()=>{intro.style.display='none'; window._stopIntroStars&&window._stopIntroStars();},1100);
+  playing=true; updatePlayBtn(); applySpd();
+  toast('恒纪元 · 文明苏醒','good');
+};
+
+/* ---- 启动 ---- */
+addEventListener('resize',()=>{
+  camera.aspect=VW()/VH(); camera.updateProjectionMatrix();
+  renderer.setSize(VW(),VH()); composer.setSize(VW(),VH());
+});
+seedSystem();
+$('sd0')&&suns.forEach((s,i)=>{const e=$('sd'+i); if(e)e.style.color='#'+s.def.color.clone().getHexString();});
+applySpd(); updatePlayBtn();
+animate();
+</script>
+</body>
+</html>
